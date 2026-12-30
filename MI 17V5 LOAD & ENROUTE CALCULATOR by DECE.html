@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi-17V5 Flight Load & Performance Calculator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        tactical: {
+                            950: '#0a0f16',
+                            900: '#111827',
+                            800: '#1e293b',
+                            700: '#334155',
+                            accent: '#10b981', // Emerald radar green
+                            warn: '#f59e0b',   // Amber caution
+                            danger: '#ef4444'  // Red warning
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Optimasi ukuran thumb slider agar mudah digeser dengan jari di layar HP */
+        input[type="range"] {
+            height: 28px;
+            background: transparent;
+            -webkit-tap-highlight-color: transparent;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden pb-16 lg:pb-0">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 shadow-lg">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <i class="fa-solid fa-helicopter text-lg sm:text-xl"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-1.5 sm:gap-2 truncate">
+                        MI-17V5 <span class="text-[10px] sm:text-xs font-mono px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">RFM-CALC</span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-400 truncate">Flight Manual Ми-17В-5 (ТВ3-117ВМ)</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2 shrink-0">
+                <button onclick="resetDefaults()" class="px-2.5 sm:px-3 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 border border-slate-700 transition flex items-center gap-1.5" title="Reset ke Standar">
+                    <i class="fa-solid fa-rotate-left"></i> <span class="hidden sm:inline">Reset Standar</span>
+                </button>
+                <button onclick="copySummary()" class="px-3 py-2 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition flex items-center gap-1.5 shadow-md shadow-emerald-950">
+                    <i class="fa-solid fa-clipboard-check"></i> <span>Salin<span class="hidden sm:inline"> Manifest</span></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Toast (Replaces alert()) -->
+    <div id="toast" class="fixed bottom-20 lg:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 bg-slate-800 border border-emerald-500/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-3">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-lg shrink-0"></i>
+        <span id="toast-msg" class="text-xs sm:text-sm font-medium">Manifest berhasil disalin!</span>
+    </div>
+
+    <!-- Main Dashboard Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+        
+        <!-- Disclaimer Banner -->
+        <div class="mb-4 sm:mb-6 bg-sky-500/10 border border-sky-500/30 rounded-xl p-3 sm:p-3.5 flex items-start space-x-2.5 sm:space-x-3 text-[11px] sm:text-xs text-sky-200/90 leading-relaxed">
+            <i class="fa-solid fa-book-open text-sky-400 text-sm sm:text-base mt-0.5 shrink-0"></i>
+            <p>
+                <strong>Kalibrasi Flight Manual (Kazan Helicopters Ми-17В-5):</strong> Diselaraskan dengan grafik <strong>Fig. 1.1 - 1.4</strong>, <em>Running Takeoff (+500 kg)</em>, penalti peralatan (DPD -200 kg, EVU -300 kg, Anti-Icing -800 kg), dan batasan <strong>Section 2</strong>.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+            
+            <!-- LEFT COLUMN: INPUT PARAMETERS (7 Cols on Laptop) -->
+            <div class="lg:col-span-7 space-y-4 sm:space-y-6">
+                
+                <!-- 1. Kondisi Lingkungan & Cuaca -->
+                <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3.5 sm:mb-4 pb-2.5 sm:pb-3 border-b border-slate-800">
+                        <h2 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-sun-rain text-sky-400"></i> 1. Lingkungan &amp; Profil Takeoff
+                        </h2>
+                        <span class="text-[11px] sm:text-xs font-mono text-slate-400 shrink-0">FIG 1.1-1.4</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5">
+                        <!-- Field Elevation / Altitude (in Meters & Feet) -->
+                        <div class="bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-slate-800/80">
+                            <div class="flex justify-between items-center mb-1 gap-1">
+                                <label class="text-xs font-medium text-slate-300">Ketinggian (H)</label>
+                                <div class="text-right">
+                                    <span id="alt-meters" class="font-mono text-sm font-bold text-sky-400">500 m</span>
+                                    <span id="alt-val-disp" class="font-mono text-[11px] text-slate-400 ml-1">(1,640 ft)</span>
+                                </div>
+                            </div>
+                            <input type="range" id="altitude" min="0" max="4500" step="100" value="500" oninput="calculatePerformance()" class="w-full accent-sky-500 cursor-pointer my-1">
+                            <div class="flex justify-between text-[10px] sm:text-[11px] text-slate-500 font-mono">
+                                <span>0 m</span>
+                                <span id="alt-limit-note" class="text-slate-400">Max Start: 4,000 m</span>
+                                <span>4,500 m</span>
+                            </div>
+                        </div>
+
+                        <!-- Outside Air Temperature (OAT) -->
+                        <div class="bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-slate-800/80">
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs font-medium text-slate-300">Temperatur (OAT)</label>
+                                <span id="temp-val-disp" class="font-mono text-sm font-bold text-amber-400">+30 °C</span>
+                            </div>
+                            <input type="range" id="temperature" min="-50" max="50" step="1" value="30" oninput="calculatePerformance()" class="w-full accent-amber-500 cursor-pointer my-1">
+                            <div class="flex justify-between text-[10px] sm:text-[11px] text-slate-500 font-mono">
+                                <span>-50°C</span>
+                                <span id="isa-dev" class="text-amber-300/80">ISA +18°C</span>
+                                <span>+50°C</span>
+                            </div>
+                        </div>
+
+                        <!-- Wind Speed & Direction (Fig 1.2 & 1.4) -->
+                        <div class="bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-slate-800/80">
+                            <div class="flex justify-between items-center mb-1 gap-1">
+                                <label class="text-xs font-medium text-slate-300">Angin (U)</label>
+                                <div class="text-right">
+                                    <span id="wind-ms" class="font-mono text-sm font-bold text-emerald-400">4.0 m/s</span>
+                                    <span id="wind-val-disp" class="font-mono text-[11px] text-slate-400 ml-1">(7.8 kts)</span>
+                                </div>
+                            </div>
+                            <input type="range" id="wind" min="0" max="25" step="1" value="4" oninput="calculatePerformance()" class="w-full accent-emerald-500 cursor-pointer my-1">
+                            <div class="grid grid-cols-3 gap-1.5 mt-1">
+                                <button type="button" id="wind-dir-head" onclick="setWindDir('HEAD')" class="py-2 sm:py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition bg-emerald-600 border-emerald-500 text-white">Headwind</button>
+                                <button type="button" id="wind-dir-cross" onclick="setWindDir('CROSS')" class="py-2 sm:py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition bg-slate-800 border-slate-700 text-slate-400 hover:text-white">Crosswind</button>
+                                <button type="button" id="wind-dir-tail" onclick="setWindDir('TAIL')" class="py-2 sm:py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition bg-slate-800 border-slate-700 text-slate-400 hover:text-white">Tailwind</button>
+                            </div>
+                        </div>
+
+                        <!-- Takeoff / Hover Profile (Fig 1.1, Fig 1.3, Sec 1.6(7)) -->
+                        <div class="bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
+                            <label class="text-xs font-medium text-slate-300 mb-2">Prosedur Takeoff / Landing (Sec. 1.6)</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" id="btn-ige" onclick="setHoverMode('IGE')" class="py-2.5 sm:py-2 px-1.5 rounded-lg text-[11px] font-semibold border transition text-center bg-emerald-600 border-emerald-500 text-white">
+                                    Vertical IGE
+                                </button>
+                                <button type="button" id="btn-oge" onclick="setHoverMode('OGE')" class="py-2.5 sm:py-2 px-1.5 rounded-lg text-[11px] font-semibold border transition text-center bg-slate-800 border-slate-700 text-slate-400 hover:text-white">
+                                    Vertical OGE
+                                </button>
+                                <button type="button" id="btn-run" onclick="setHoverMode('RUN')" class="py-2.5 sm:py-2 px-1.5 rounded-lg text-[11px] font-semibold border transition text-center bg-slate-800 border-slate-700 text-slate-400 hover:text-white">
+                                    Running TO
+                                </button>
+                            </div>
+                            <p id="mode-desc" class="text-[11px] text-slate-400 mt-2">
+                                Fig. 1.3: Hover IGE (&ge; 3 m sebelum akselerasi).
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- RFM Equipment Penalties (Sec 1.6 (2)) & Telemetry -->
+                    <div class="mt-4 pt-3.5 sm:pt-4 border-t border-slate-800/80 space-y-3">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800">
+                                <span class="text-[10px] text-slate-400 block truncate">Koreksi Angin</span>
+                                <span id="wind-bonus-disp" class="font-mono text-xs font-bold text-emerald-400">+250 kg</span>
+                            </div>
+                            <div class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800">
+                                <span class="text-[10px] text-slate-400 block truncate">Batas Angin</span>
+                                <span id="wind-limit-disp" class="font-mono text-xs font-bold text-sky-400">OK (25 m/s)</span>
+                            </div>
+                            <div class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800">
+                                <span class="text-[10px] text-slate-400 block truncate">V<sub>max</sub> IAS</span>
+                                <span id="vmax-disp" class="font-mono text-xs font-bold text-amber-400">250 km/h</span>
+                            </div>
+                        </div>
+
+                        <!-- 3 RFM Deductions (Larger tap targets for mobile) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            <label class="flex items-center justify-between cursor-pointer bg-slate-950 px-3.5 py-2.5 rounded-xl border border-slate-800 hover:border-slate-700 active:bg-slate-900">
+                                <div>
+                                    <span class="text-xs font-medium text-slate-200 block">DPD Ejector ON</span>
+                                    <span class="text-[10px] text-amber-400 font-mono">-200 kg (0-3 km)</span>
+                                </div>
+                                <input type="checkbox" id="dpd-ejector" onchange="calculatePerformance()" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                            </label>
+
+                            <label class="flex items-center justify-between cursor-pointer bg-slate-950 px-3.5 py-2.5 rounded-xl border border-slate-800 hover:border-slate-700 active:bg-slate-900">
+                                <div>
+                                    <span class="text-xs font-medium text-slate-200 block">Efflux Screen (EVU)</span>
+                                    <span class="text-[10px] text-amber-400 font-mono">-300 kg</span>
+                                </div>
+                                <input type="checkbox" id="efflux-screen" onchange="calculatePerformance()" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                            </label>
+
+                            <label class="flex items-center justify-between cursor-pointer bg-slate-950 px-3.5 py-2.5 rounded-xl border border-slate-800 hover:border-slate-700 active:bg-slate-900">
+                                <div>
+                                    <span class="text-xs font-medium text-slate-200 block">Anti-Icing ON</span>
+                                    <span class="text-[10px] text-rose-400 font-mono">-800 kg</span>
+                                </div>
+                                <input type="checkbox" id="anti-icing" onchange="calculatePerformance()" class="w-5 h-5 accent-rose-500 rounded cursor-pointer">
+                            </label>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Konfigurasi Berat & Muatan (Table 1.1 & Table 1.2) -->
+                <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3.5 sm:mb-4 pb-2.5 sm:pb-3 border-b border-slate-800">
+                        <h2 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-weight-hanging text-emerald-400"></i> 2. Konfigurasi Berat &amp; Fuel
+                        </h2>
+                        <span class="text-[11px] sm:text-xs font-mono text-slate-400 shrink-0">TABLE 1.1/1.2</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                        <!-- Empty Weight (Table 1.1) -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Empty Weight + Add. Equip [kg]</label>
+                            <input type="number" inputmode="numeric" id="bew" value="7468" min="7000" max="8200" step="1" oninput="calculatePerformance()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-emerald-500">
+                            <span class="text-[11px] text-slate-500 block mt-1">RFM Table 1.1: 7,051 kg (polos) / 7,468 kg (+add. eq)</span>
+                        </div>
+
+                        <!-- Crew + Operational Items (Table 1.1) -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Kru (3 org) + Cairan &amp; Perlengkapan [kg]</label>
+                            <input type="number" inputmode="numeric" id="crew-weight" value="386" min="240" max="700" step="5" oninput="calculatePerformance()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-emerald-500">
+                            <span class="text-[11px] text-slate-500 block mt-1">RFM Table 1.1: 386 kg (Kru 240 + Oli 106 + Eq 40)</span>
+                        </div>
+
+                        <!-- Fuel Weight (Table 1.2) -->
+                        <div class="sm:col-span-2 bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-slate-800/80">
+                            <div class="flex flex-wrap justify-between items-center mb-1 gap-1">
+                                <label class="text-xs font-medium text-slate-300">Bahan Bakar (SG 0.775 kg/L)</label>
+                                <div class="text-right">
+                                    <span id="fuel-kg-disp" class="font-mono text-sm font-bold text-amber-400">2,112 kg</span>
+                                    <span id="fuel-ltr-disp" class="font-mono text-xs text-slate-400 ml-1">(2,725 L)</span>
+                                </div>
+                            </div>
+                            <input type="range" id="fuel-weight" min="300" max="4952" step="10" value="2112" oninput="calculatePerformance()" class="w-full accent-amber-500 cursor-pointer my-1">
+                            <div class="grid grid-cols-3 sm:flex sm:flex-wrap justify-between gap-1.5 text-[11px] text-slate-300 font-mono mt-1.5">
+                                <button type="button" onclick="setFuelPreset(1000)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-center">1,000 kg</button>
+                                <button type="button" onclick="setFuelPreset(2112)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 text-center">Main (2,112)</button>
+                                <button type="button" onclick="setFuelPreset(2822)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-center">+1 Aux (2,822)</button>
+                                <button type="button" onclick="setFuelPreset(3532)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-center">+2 Aux (3,532)</button>
+                                <button type="button" onclick="setFuelPreset(4952)" class="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-center">+4 Aux (4,952)</button>
+                            </div>
+                            <div class="flex flex-wrap justify-between text-[11px] text-slate-500 font-mono mt-2.5 gap-1">
+                                <span>GF Start/Taxi: -35 kg</span>
+                                <span id="endurance-est" class="text-emerald-400">Est. Endurance: ~3j 15m</span>
+                            </div>
+                        </div>
+
+                        <!-- Passengers / Troops (Sec 5.1.3: max 36 @ 100 kgf) -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Pasukan / Penumpang (Max 36 Org)</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="number" inputmode="numeric" id="pax-count" value="10" min="0" max="36" step="1" oninput="calculatePerformance()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-emerald-500">
+                                <span class="text-xs font-mono text-slate-400 whitespace-nowrap">@ 100 kg</span>
+                            </div>
+                            <span id="pax-total-kg" class="text-[11px] text-emerald-400 font-mono block mt-1">Total Pax (Sec 5.1.3): 1,000 kg</span>
+                        </div>
+
+                        <!-- Cargo / External Load (Sec 2.1: Max useful load 4000 kg) -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Kargo Kabin / Sling Eksternal [kg]</label>
+                            <input type="number" inputmode="numeric" id="cargo-weight" value="100" min="0" max="4000" step="10" oninput="calculatePerformance()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-emerald-500">
+                            <span id="useful-load-note" class="text-[11px] text-slate-400 font-mono block mt-1">Useful Load: 1,100 / 4,000 kg max</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- RIGHT COLUMN: RESULTS & TELEMETRY (5 Cols on Laptop) -->
+            <div id="results-section" class="lg:col-span-5 space-y-4 sm:space-y-6">
+                
+                <!-- Status Banner Card -->
+                <div id="status-card" class="rounded-2xl p-4 sm:p-5 border transition-all duration-300 bg-emerald-950/40 border-emerald-500/40 shadow-xl">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-slate-400">Status Penerbangan</span>
+                            <h3 id="status-title" class="text-xl sm:text-2xl font-bold text-emerald-400 mt-0.5 flex items-center gap-2">
+                                <i class="fa-solid fa-circle-check"></i> AMAN / GO
+                            </h3>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="text-[11px] sm:text-xs text-slate-400 block">Margin Daya</span>
+                            <span id="margin-kg" class="font-mono text-lg sm:text-xl font-bold text-emerald-300">+1,185 kg</span>
+                        </div>
+                    </div>
+                    <p id="status-desc" class="text-xs text-slate-300 mt-2.5 sm:mt-3 leading-relaxed">
+                        Berat lepas landas berada di bawah batas maksimum performa lingkungan saat ini. Daya cadangan mencukupi untuk hover dan transisi aman.
+                    </p>
+                </div>
+
+                <!-- Primary Telemetry Gauges -->
+                <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4 sm:space-y-5">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 sm:pb-3">
+                        <h2 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-gauge-high text-amber-400"></i> 3. Hasil Kalkulasi Performa
+                        </h2>
+                        <span class="text-[11px] sm:text-xs font-mono text-slate-400">LIMITS</span>
+                    </div>
+
+                    <!-- Weight Comparison Bar -->
+                    <div>
+                        <div class="flex flex-wrap justify-between text-xs mb-1.5 gap-1">
+                            <span class="text-slate-400">Takeoff Weight (TOW)</span>
+                            <span class="font-mono font-bold text-white"><span id="agw-disp">11,031</span> / <span id="max-allowable-disp" class="text-emerald-400">13,000</span> kg</span>
+                        </div>
+                        <div class="w-full h-4 bg-slate-950 rounded-full overflow-hidden border border-slate-800 p-0.5">
+                            <div id="load-bar" class="h-full rounded-full transition-all duration-300 bg-emerald-500" style="width: 82%;"></div>
+                        </div>
+                        <div class="flex justify-between text-[10px] sm:text-[11px] font-mono text-slate-500 mt-1">
+                            <span>Norm: 11.1t</span>
+                            <span>Load: <span id="load-pct" class="text-slate-300">84.9%</span></span>
+                            <span>Max: 13.0t</span>
+                        </div>
+                    </div>
+
+                    <!-- Key Metrics Grid -->
+                    <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                        <div class="bg-slate-950 p-3 sm:p-3.5 rounded-xl border border-slate-800">
+                            <span class="text-[11px] text-slate-400 block">Max Allowable TOW</span>
+                            <span id="max-perf-weight" class="font-mono text-base sm:text-lg font-bold text-white">13,000 kg</span>
+                            <span id="uncapped-perf-note" class="text-[10px] text-slate-500 block mt-0.5">Kurva Lingkungan: 13,650 kg</span>
+                        </div>
+
+                        <div class="bg-slate-950 p-3 sm:p-3.5 rounded-xl border border-slate-800">
+                            <span class="text-[11px] text-slate-400 block">Sisa Kapasitas Muatan</span>
+                            <span id="avail-payload" class="font-mono text-base sm:text-lg font-bold text-emerald-400">+1,969 kg</span>
+                            <span id="avail-pax" class="text-[10px] text-slate-400 block mt-0.5">Setara &plusmn;19 personel (@100kg)</span>
+                        </div>
+
+                        <div class="bg-slate-950 p-3 sm:p-3.5 rounded-xl border border-slate-800">
+                            <span class="text-[11px] text-slate-400 block">Total Useful Load</span>
+                            <span id="total-payload-disp" class="font-mono text-base sm:text-lg font-bold text-sky-400">1,100 kg</span>
+                            <span id="useful-status" class="text-[10px] text-slate-500 block mt-0.5">Batas Sec 2.1: 4,000 kg</span>
+                        </div>
+
+                        <div class="bg-slate-950 p-3 sm:p-3.5 rounded-xl border border-slate-800">
+                            <span class="text-[11px] text-slate-400 block">Operational ZFW (OZFW)</span>
+                            <span id="zfw-disp" class="font-mono text-base sm:text-lg font-bold text-slate-200">8,954 kg</span>
+                            <span id="hover-alt-limit" class="text-[10px] text-amber-400/90 block mt-0.5">Max Hover (Table 2.2): 10 m</span>
+                        </div>
+                    </div>
+
+                    <!-- Weight Breakdown Visual -->
+                    <div class="pt-1">
+                        <span class="text-xs font-medium text-slate-400 block mb-2">Komposisi Berat Pesawat</span>
+                        <div class="w-full h-3 rounded-lg overflow-hidden flex bg-slate-950">
+                            <div id="bar-bew" class="bg-slate-600 transition-all duration-300" style="width: 67%" title="BEW"></div>
+                            <div id="bar-crew" class="bg-purple-500 transition-all duration-300" style="width: 3%" title="Kru"></div>
+                            <div id="bar-fuel" class="bg-amber-500 transition-all duration-300" style="width: 13%" title="Fuel"></div>
+                            <div id="bar-payload" class="bg-emerald-500 transition-all duration-300" style="width: 17%" title="Payload"></div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 text-[10px] text-slate-400 mt-2 font-mono">
+                            <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-500"></span> BEW</div>
+                            <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-500"></span> Kru</div>
+                            <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Fuel</div>
+                            <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Muatan</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Performance Sensitivity Chart (Canvas) -->
+                <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs sm:text-sm font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-sky-400"></i> Kurva Berat vs Ketinggian
+                        </h3>
+                        <span class="text-[11px] font-mono text-slate-400">OAT <span id="chart-oat-label">+30°C</span></span>
+                    </div>
+                    <div class="relative w-full h-44 sm:h-48 bg-slate-950 rounded-xl border border-slate-800 p-2">
+                        <canvas id="perfCanvas" class="w-full h-full"></canvas>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2">
+                        Kurva hijau terkalibrasi dengan grafik RFM (batas 13,000 kg &amp; normal 11,100 kg). Titik kuning adalah kondisi operasi Anda.
+                    </p>
+                </section>
+
+            </div>
+        </div>
+
+        <!-- 4. MULTI-LEG EN-ROUTE MISSION PLANNER (A -> B -> C -> D -> A) -->
+        <section class="mt-4 sm:mt-6 bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                    <h2 id="route-section-title" class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-diagram-project text-emerald-400"></i> 4. En-Route Multi-Leg Planner (A &rarr; B &rarr; C &rarr; D &rarr; A)
+                    </h2>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Perhitungan berantai MTOW, Fuel Burn, Max LDW, Muatan Turun/Naik, Sisa Load &amp; MTOW titik berikutnya.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <button type="button" onclick="addRouteLeg(false)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-semibold transition flex items-center gap-1 shadow">
+                        <i class="fa-solid fa-plus"></i> Tambah Leg
+                    </button>
+                    <button type="button" onclick="addRouteLeg(true)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-semibold transition flex items-center gap-1 shadow" title="Tambah Leg Kembali ke Titik A">
+                        <i class="fa-solid fa-house-flag"></i> + RTB (Titik A)
+                    </button>
+                    <button type="button" onclick="removeLastLeg()" id="btn-remove-last-leg" class="px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-rose-950/70 hover:bg-rose-900/80 active:scale-95 text-rose-300 border border-rose-500/40 transition flex items-center gap-1">
+                        <i class="fa-solid fa-minus"></i> Kurangi Leg
+                    </button>
+                    <button type="button" onclick="resetRouteLegs()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 border border-slate-700 transition flex items-center gap-1" title="Reset ke 4 Leg Standar">
+                        <i class="fa-solid fa-rotate"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Origin Point A Summary Strip -->
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 sm:p-3.5 grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 items-center">
+                <div>
+                    <span class="text-[10px] font-mono uppercase text-slate-400 block">Titik Awal (A)</span>
+                    <input type="text" id="origin-name" value="Titik A (Base)" oninput="calculateRoute()" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-[10px] text-slate-400 block">Ketinggian Titik A</span>
+                    <span id="route-a-alt" class="font-mono text-xs sm:text-sm font-bold text-sky-400">500 m</span>
+                </div>
+                <div class="bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-[10px] text-slate-400 block">MTOW Titik A (RFM)</span>
+                    <span id="route-a-mtow" class="font-mono text-xs sm:text-sm font-bold text-emerald-400">13,000 kg</span>
+                </div>
+                <div class="bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-[10px] text-slate-400 block">Actual TOW Titik A</span>
+                    <span id="route-a-act-tow" class="font-mono text-xs sm:text-sm font-bold text-white">11,031 kg</span>
+                </div>
+                <div class="col-span-2 sm:col-span-1 bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-[10px] text-slate-400 block">Load &amp; Fuel Awal A</span>
+                    <span id="route-a-load-fuel" class="font-mono text-xs font-bold text-amber-400">Load 1,100 | Fuel 2,077 kg</span>
+                </div>
+            </div>
+
+            <!-- Route Legs Container (A->B, B->C, C->D, D->A) -->
+            <div id="route-legs-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+                <!-- Diisi dinamis oleh renderRouteLegs() -->
+            </div>
+
+            <!-- Overall Route Status Footer -->
+            <div id="route-overall-summary" class="bg-slate-950 rounded-xl p-3.5 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                    <i id="route-overall-icon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+                    <span id="route-overall-text" class="text-slate-200 font-medium">Seluruh segmen rute A &rarr; B &rarr; C &rarr; D &rarr; A memenuhi batas LDW dan MTOW RFM.</span>
+                </div>
+                <div class="font-mono text-[11px] text-slate-400 shrink-0" id="route-total-stats">
+                    Total Jarak: 0 NM (0 km) | Total Waktu: 0 mnt | Fuel Burn: 0 kg
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Sticky Mobile Quick-Summary Bar (Hanya tampil di layar HP/Tablet < 1024px) -->
+    <div id="mobile-sticky-bar" onclick="document.getElementById('results-section').scrollIntoView({behavior: 'smooth'})" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-3.5 py-2.5 flex items-center justify-between shadow-2xl cursor-pointer active:bg-slate-800">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <span id="mob-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <div class="min-w-0">
+                <div class="text-[10px] font-mono text-slate-400 uppercase truncate">TOW / Max RFM</div>
+                <div class="text-xs font-mono font-bold text-white truncate">
+                    <span id="mob-tow">11,031</span> / <span id="mob-max" class="text-emerald-400">13,000</span> kg
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <span id="mob-margin-badge" class="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">+1,969 kg</span>
+            <i class="fa-solid fa-chevron-down text-xs text-slate-400"></i>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 border-t border-slate-800 py-4 mt-6 sm:mt-8">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center text-[11px] sm:text-xs text-slate-500 gap-1.5 text-center sm:text-left">
+            <span>Kazan Helicopters Ми-17В-5 Flight Manual Reference Tool</span>
+            <span class="font-mono">2x ТВ3-117ВМ сер. 02 | Norm: 11,100 kg | MTOW: 13,000 kg</span>
+        </div>
+    </footer>
+
+    <script>
+        // State aplikasi
+        let hoverMode = 'IGE'; // 'IGE', 'OGE', atau 'RUN'
+        let windDir = 'HEAD';  // 'HEAD', 'CROSS', atau 'TAIL'
+        let currentSummaryText = '';
+
+        // Set mode Takeoff / Hover sesuai Section 1.6
+        function setHoverMode(mode) {
+            hoverMode = mode;
+            const btnIge = document.getElementById('btn-ige');
+            const btnOge = document.getElementById('btn-oge');
+            const btnRun = document.getElementById('btn-run');
+            const modeDesc = document.getElementById('mode-desc');
+
+            const inactiveClass = "py-2 px-1.5 rounded-lg text-[11px] font-semibold border transition text-center bg-slate-800 border-slate-700 text-slate-400 hover:text-white";
+            btnIge.className = inactiveClass;
+            btnOge.className = inactiveClass;
+            btnRun.className = inactiveClass;
+
+            if (mode === 'IGE') {
+                btnIge.className = "py-2 px-1.5 rounded-lg text-[11px] font-semibold border transition text-center bg-emerald-600 border-emerald-500 text-white shadow-md";
+                modeDesc.textContent = "Fig. 1.3: Vertical Takeoff/Landing In Ground Effect (hover min. 3 m).";
+            } else if (mode === 'OGE') {
+                btnOge.className = "py-2 px-1.5 rounded-lg text-[11px] font-semibold border transition text-center bg-amber-600 border-amber-500 text-white shadow-md";
+                modeDesc.textContent = "Fig. 1.1: Vertical Takeoff/Landing Out of Ground Effect (obstacle clearance 10 m).";
+            } else {
+                btnRun.className = "py-2 px-1.5 rounded-lg text-[11px] font-semibold border transition text-center bg-sky-600 border-sky-500 text-white shadow-md";
+                modeDesc.textContent = "Sec. 1.6(7): Running Takeoff/Landing (+500 kg dari Fig. 1.3, hover min. 1 m).";
+            }
+            calculatePerformance();
+        }
+
+        // Set arah angin sesuai Fig. 1.2 & Fig. 1.4
+        function setWindDir(dir) {
+            windDir = dir;
+            const bHead = document.getElementById('wind-dir-head');
+            const bCross = document.getElementById('wind-dir-cross');
+            const bTail = document.getElementById('wind-dir-tail');
+            const inactive = "py-1 px-2 rounded text-[11px] font-semibold border transition bg-slate-800 border-slate-700 text-slate-400 hover:text-white";
+
+            bHead.className = inactive;
+            bCross.className = inactive;
+            bTail.className = inactive;
+
+            if (dir === 'HEAD') {
+                bHead.className = "py-1 px-2 rounded text-[11px] font-semibold border transition bg-emerald-600 border-emerald-500 text-white";
+            } else if (dir === 'CROSS') {
+                bCross.className = "py-1 px-2 rounded text-[11px] font-semibold border transition bg-amber-600 border-amber-500 text-white";
+            } else {
+                bTail.className = "py-1 px-2 rounded text-[11px] font-semibold border transition bg-rose-600 border-rose-500 text-white";
+            }
+            calculatePerformance();
+        }
+
+        // Preset kapasitas tangki bahan bakar sesuai Table 1.2 (TC-1 / T-7 SG 0.775 kg/L)
+        function setFuelPreset(kg) {
+            document.getElementById('fuel-weight').value = kg;
+            calculatePerformance();
+        }
+
+        // Interpolasi Bilinear Tabel Grafik RFM Fig. 1.1 (OGE) & Fig. 1.3 (IGE)
+        // Grid Ketinggian (m): [0, 1000, 1500, 2000, 3000, 4000, 4500]
+        // Grid Temperatur (°C): [-40, -20, 0, 15, 30, 45]
+        // Dikalibrasi langsung dengan titik referensi RFM:
+        // - Fig. 1.3 (IGE) H=1500m, T=+15°C => 14,160 kg (Example Sec 1.6(5))
+        // - Fig. 1.1 (OGE) H=1500m, T=+15°C => 12,780 kg & Hovering ceiling 11,100 kg ISA = 3,980 m (Sec 1.1)
+        const ALT_GRID = [0, 1000, 1500, 2000, 3000, 4000, 4500];
+        const TEMP_GRID = [-40, -20, 0, 15, 30, 45];
+
+        const TABLE_IGE = [
+            // H = 0 m
+            [15600, 15450, 15250, 15050, 14350, 13450],
+            // H = 1000 m
+            [15050, 14900, 14700, 14480, 13750, 12800],
+            // H = 1500 m (T=15°C -> 14160 kg persis contoh RFM hal 1-10)
+            [14750, 14600, 14400, 14160, 13420, 12450],
+            // H = 2000 m
+            [14450, 14300, 14080, 13800, 13050, 12050],
+            // H = 3000 m
+            [13800, 13620, 13350, 13020, 12220, 11200],
+            // H = 4000 m
+            [13100, 12880, 12550, 12180, 11350, 10300],
+            // H = 4500 m
+            [12700, 12450, 12100, 11720, 10880, 9820]
+        ];
+
+        const TABLE_OGE = [
+            // H = 0 m
+            [14250, 14100, 13900, 13680, 12950, 12050],
+            // H = 1000 m
+            [13680, 13520, 13320, 13100, 12350, 11420],
+            // H = 1500 m (T=15°C -> 12780 kg persis anotasi Fig 1.1)
+            [13380, 13220, 13000, 12780, 12020, 11080],
+            // H = 2000 m
+            [13050, 12880, 12650, 12400, 11620, 10680],
+            // H = 3000 m
+            [12350, 12150, 11880, 11600, 10800, 9850],
+            // H = 4000 m (ISA at 4000m is -11°C -> ~11100 kg, sesuai hovering ceiling 3980m Sec 1.1)
+            [11620, 11380, 11080, 10750, 9950, 9000],
+            // H = 4500 m
+            [11200, 10950, 10650, 10300, 9500, 8550]
+        ];
+
+        function bilinearLookup(table, altM, tempC) {
+            const a = Math.max(ALT_GRID[0], Math.min(ALT_GRID[ALT_GRID.length - 1], altM));
+            const t = Math.max(TEMP_GRID[0], Math.min(TEMP_GRID[TEMP_GRID.length - 1], tempC));
+
+            let i = 0;
+            while (i < ALT_GRID.length - 2 && ALT_GRID[i + 1] < a) i++;
+            let j = 0;
+            while (j < TEMP_GRID.length - 2 && TEMP_GRID[j + 1] < t) j++;
+
+            const a0 = ALT_GRID[i], a1 = ALT_GRID[i + 1];
+            const t0 = TEMP_GRID[j], t1 = TEMP_GRID[j + 1];
+
+            const fa = (a1 === a0) ? 0 : (a - a0) / (a1 - a0);
+            const ft = (t1 === t0) ? 0 : (t - t0) / (t1 - t0);
+
+            const v00 = table[i][j];
+            const v01 = table[i][j + 1];
+            const v10 = table[i + 1][j];
+            const v11 = table[i + 1][j + 1];
+
+            const v0 = v00 + ft * (v01 - v00);
+            const v1 = v10 + ft * (v11 - v10);
+            return v0 + fa * (v1 - v0);
+        }
+
+        // Kalkulasi koreksi angin sesuai Fig. 1.2 (OGE) & Fig. 1.4 (IGE)
+        // Titik kalibrasi RFM Example Sec 1.6(5) pada U = 4 m/s:
+        // Headwind = +250 kg | Crosswind = -610 kg | Tailwind = -1180 kg
+        function computeWindDelta(windMs, dir) {
+            if (windMs <= 0) return 0;
+            const u = Math.min(25, windMs);
+            if (dir === 'HEAD') {
+                // Kurva naik hingga ~10 m/s (+650 kg) lalu melandai
+                if (u <= 4) return Math.round((u / 4) * 250);
+                if (u <= 10) return Math.round(250 + ((u - 4) / 6) * 420);
+                return Math.round(670 + ((u - 10) / 15) * 230);
+            } else if (dir === 'CROSS') {
+                // Crosswind menurunkan daya angkat akibat penggunaan pedal tail rotor (4 m/s = -610 kg)
+                if (u <= 4) return Math.round(-(u / 4) * 610);
+                return Math.round(-610 - ((u - 4) / 11) * 690);
+            } else {
+                // Tailwind sangat merugikan (4 m/s = -1180 kg, 6 m/s = -1450 kg)
+                if (u <= 4) return Math.round(-(u / 4) * 1180);
+                return Math.round(-1180 - ((u - 4) / 6) * 520);
+            }
+        }
+
+        // Fungsi utama menghitung Max Allowable Weight sesuai RFM
+        function computeMaxAllowableWeight(altM, tempC, windMs, dir, mode, dpdOn, effluxOn, antiIceOn) {
+            const isaTemp = 15 - (6.5 * (altM / 1000));
+            const isaDev = tempC - isaTemp;
+
+            // 1. Berat dasar tanpa angin dari Fig. 1.1 (OGE) atau Fig. 1.3 (IGE / Running)
+            const baseTable = (mode === 'OGE') ? TABLE_OGE : TABLE_IGE;
+            let noWindWeight = bilinearLookup(baseTable, altM, tempC);
+
+            // Running Takeoff menambah +500 kg dari Fig. 1.3 (Sec. 1.6 (7))
+            if (mode === 'RUN') {
+                noWindWeight += 500;
+            }
+
+            // 2. Penalti Peralatan sesuai Sec. 1.6 (2):
+            // (a) Efflux screen: -300 kg
+            // (b) DPD ejector ON pada ketinggian 0 s.d. 3 km (3000 m): -200 kg
+            // (c) Engine and rotors anti-icing ON: -800 kg
+            let equipPenalty = 0;
+            if (effluxOn) equipPenalty += 300;
+            if (dpdOn && altM <= 3000) equipPenalty += 200;
+            if (antiIceOn) equipPenalty += 800;
+
+            // 3. Koreksi Angin dari Fig. 1.2 & Fig. 1.4
+            const windDelta = computeWindDelta(windMs, dir);
+
+            // Total berat lingkungan sebelum pembatasan struktural
+            const envMaxWeight = Math.round(noWindWeight - equipPenalty + windDelta);
+
+            // Pembatasan struktural maksimum mutlak = 13,000 kg (Sec. 2.1(2))
+            const structuralMTOW = 13000;
+            const finalMaxWeight = Math.min(structuralMTOW, Math.max(7000, envMaxWeight));
+
+            return {
+                finalMaxWeight,
+                envMaxWeight,
+                isaDev: Math.round(isaDev),
+                windDelta,
+                equipPenalty
+            };
+        }
+
+        // Kalkulasi Utama & Update UI
+        function calculatePerformance() {
+            const altM = parseFloat(document.getElementById('altitude').value) || 0;
+            const tempC = parseFloat(document.getElementById('temperature').value) || 15;
+            const windMs = parseFloat(document.getElementById('wind').value) || 0;
+
+            const dpdOn = document.getElementById('dpd-ejector').checked;
+            const effluxOn = document.getElementById('efflux-screen').checked;
+            const antiIceOn = document.getElementById('anti-icing').checked;
+
+            const bew = parseFloat(document.getElementById('bew').value) || 7468;
+            const crew = parseFloat(document.getElementById('crew-weight').value) || 0;
+            const fuelLoadedKg = parseFloat(document.getElementById('fuel-weight').value) || 0;
+            const paxCount = parseInt(document.getElementById('pax-count').value) || 0;
+            const cargoKg = parseFloat(document.getElementById('cargo-weight').value) || 0;
+
+            // Konversi satuan ketinggian & angin
+            const altFt = Math.round(altM * 3.28084);
+            const windKts = (windMs * 1.94384).toFixed(1);
+
+            document.getElementById('alt-meters').textContent = `${altM.toLocaleString()} m`;
+            document.getElementById('alt-val-disp').textContent = `(${altFt.toLocaleString()} ft)`;
+            document.getElementById('temp-val-disp').textContent = `${tempC >= 0 ? '+' : ''}${tempC} °C`;
+            document.getElementById('wind-ms').textContent = `${windMs.toFixed(1)} m/s`;
+            document.getElementById('wind-val-disp').textContent = `(${windKts} kts)`;
+            document.getElementById('chart-oat-label').textContent = `${tempC >= 0 ? '+' : ''}${tempC}°C`;
+
+            // Catatan batas ketinggian start mesin & takeoff (Sec 2.9(5) & Sec 4.22(1): 4000 m)
+            const altNoteEl = document.getElementById('alt-limit-note');
+            if (altM > 4000) {
+                altNoteEl.textContent = ">4000m: No Eng Shutdown!";
+                altNoteEl.className = "text-amber-400 font-semibold";
+            } else {
+                altNoteEl.textContent = "Max Start/TO: 4,000 m";
+                altNoteEl.className = "text-slate-400";
+            }
+
+            // Validasi batas angin Table 2.3 (Takeoff & Landing)
+            // Headwind max 25 m/s, Right/Left crosswind max 10 m/s, Tailwind max 10 m/s
+            const windLimitEl = document.getElementById('wind-limit-disp');
+            let windLimitExceeded = false;
+            if (windDir === 'HEAD' && windMs > 25) windLimitExceeded = true;
+            if (windDir === 'CROSS' && windMs > 10) windLimitExceeded = true;
+            if (windDir === 'TAIL' && windMs > 10) windLimitExceeded = true;
+
+            if (windLimitExceeded) {
+                windLimitEl.textContent = `OVER LIMIT (Max 10 m/s)`;
+                windLimitEl.className = "font-mono text-xs font-bold text-rose-400";
+            } else {
+                const maxW = (windDir === 'HEAD') ? 25 : 10;
+                windLimitEl.textContent = `OK (Max ${maxW} m/s)`;
+                windLimitEl.className = "font-mono text-xs font-bold text-sky-400";
+            }
+
+            // Kalkulasi Fuel sesuai Sec. 1.7.2 & Table 1.2 (TC-1 / T-7 SG = 0.775 kg/L)
+            const fuelLiters = Math.round(fuelLoadedKg / 0.775);
+            const groundFuel = 35; // GF = 35 kg (5 min start, warm-up & taxi)
+            const takeoffFuel = Math.max(0, fuelLoadedKg - groundFuel);
+
+            document.getElementById('fuel-kg-disp').textContent = `${fuelLoadedKg.toLocaleString()} kg`;
+            document.getElementById('fuel-ltr-disp').textContent = `(${fuelLiters.toLocaleString()} L)`;
+
+            // Estimasi Endurance sesuai Sec. 1.7.3 & Table 1.6 (Q ~ 500-530 kg/jam, UF 20 kg, Reserve 5%)
+            const reserveFuel = fuelLoadedKg * 0.05;
+            const usableCruiseFuel = Math.max(0, takeoffFuel - reserveFuel - 20 - 55); // dikurangi climb/descent avg 55 kg
+            const totalHours = usableCruiseFuel / 515;
+            const hrs = Math.floor(totalHours);
+            const mins = Math.round((totalHours - hrs) * 60);
+            document.getElementById('endurance-est').textContent = `Est. Endurance (5% rsv): ~${hrs}j ${mins}m`;
+
+            // Berat Penumpang sesuai Sec. 5.1.3 (100 kgf per orang)
+            const paxWeight = paxCount * 100;
+            document.getElementById('pax-total-kg').textContent = `Total Pax (Sec 5.1.3): ${paxWeight.toLocaleString()} kg`;
+
+            // Useful Load (Sec. 2.1(3): Max 4,000 kg)
+            const totalUsefulLoad = paxWeight + cargoKg;
+            const usefulNoteEl = document.getElementById('useful-load-note');
+            if (totalUsefulLoad > 4000) {
+                usefulNoteEl.textContent = `OVERLIMIT: ${totalUsefulLoad.toLocaleString()} / 4,000 kg max!`;
+                usefulNoteEl.className = "text-[11px] text-rose-400 font-mono font-bold";
+            } else {
+                usefulNoteEl.textContent = `Useful Load: ${totalUsefulLoad.toLocaleString()} / 4,000 kg max`;
+                usefulNoteEl.className = "text-[11px] text-slate-400 font-mono";
+            }
+
+            // Hitung Batas Performa RFM
+            const perf = computeMaxAllowableWeight(altM, tempC, windMs, windDir, hoverMode, dpdOn, effluxOn, antiIceOn);
+            const isaSign = perf.isaDev >= 0 ? '+' : '';
+            document.getElementById('isa-dev').textContent = `ISA ${isaSign}${perf.isaDev}°C`;
+
+            const windSign = perf.windDelta >= 0 ? '+' : '';
+            const windBonusEl = document.getElementById('wind-bonus-disp');
+            windBonusEl.textContent = `${windSign}${perf.windDelta.toLocaleString()} kg`;
+            windBonusEl.className = perf.windDelta >= 0 ? "font-mono text-xs font-bold text-emerald-400" : "font-mono text-xs font-bold text-rose-400";
+
+            // Total Berat Pesawat saat Takeoff (TOW = OZFW + Takeoff Fuel)
+            const ozfw = bew + crew + totalUsefulLoad;
+            const tow = ozfw + takeoffFuel;
+            const margin = perf.finalMaxWeight - tow;
+            const loadPct = ((tow / perf.finalMaxWeight) * 100).toFixed(1);
+
+            // Vmax IAS dari Table 2.1 berdasarkan TOW & Altitude
+            let vmax = 250;
+            if (tow <= 11100) {
+                if (altM <= 1000) vmax = 250;
+                else if (altM <= 2000) vmax = 230;
+                else if (altM <= 3000) vmax = 210;
+                else if (altM <= 4000) vmax = 170;
+                else if (altM <= 5000) vmax = 130;
+                else vmax = 100;
+            } else {
+                if (altM <= 1000) vmax = 230;
+                else if (altM <= 2000) vmax = 195;
+                else if (altM <= 3000) vmax = 160;
+                else if (altM <= 4000) vmax = 120;
+                else vmax = 0; // Melebihi service ceiling 4800m pada 13,000 kg
+            }
+            document.getElementById('vmax-disp').textContent = vmax > 0 ? `${vmax} km/h` : `N/A (>Ceiling)`;
+
+            // Max Hovering Altitude dari Table 2.2
+            document.getElementById('hover-alt-limit').textContent = tow <= 11100 ? "Max Hover (Table 2.2): 10 m" : "Max Hover (Table 2.2): 5 m";
+
+            // Update Telemetri UI
+            document.getElementById('agw-disp').textContent = tow.toLocaleString();
+            document.getElementById('max-allowable-disp').textContent = perf.finalMaxWeight.toLocaleString();
+            document.getElementById('mob-tow').textContent = tow.toLocaleString();
+            document.getElementById('mob-max').textContent = perf.finalMaxWeight.toLocaleString();
+            document.getElementById('max-perf-weight').textContent = `${perf.finalMaxWeight.toLocaleString()} kg`;
+            document.getElementById('uncapped-perf-note').textContent = `Kurva RFM: ${perf.envMaxWeight.toLocaleString()} kg (Cap 13t)`;
+            document.getElementById('load-pct').textContent = `${loadPct}%`;
+            document.getElementById('total-payload-disp').textContent = `${totalUsefulLoad.toLocaleString()} kg`;
+            document.getElementById('zfw-disp').textContent = `${ozfw.toLocaleString()} kg`;
+
+            const usefulStatusEl = document.getElementById('useful-status');
+            if (totalUsefulLoad > 4000) {
+                usefulStatusEl.textContent = "MELEBIHI BATAS 4,000 kg!";
+                usefulStatusEl.className = "text-[10px] text-rose-400 font-bold block mt-0.5";
+            } else {
+                usefulStatusEl.textContent = "Batas Sec 2.1: 4,000 kg";
+                usefulStatusEl.className = "text-[10px] text-slate-500 block mt-0.5";
+            }
+
+            const availPayloadEl = document.getElementById('avail-payload');
+            const availPaxEl = document.getElementById('avail-pax');
+            const marginEl = document.getElementById('margin-kg');
+
+            if (margin >= 0) {
+                availPayloadEl.textContent = `+${margin.toLocaleString()} kg`;
+                availPayloadEl.className = "font-mono text-lg font-bold text-emerald-400";
+                availPaxEl.textContent = `Setara ±${Math.floor(margin / 100)} personel (@100kg)`;
+                marginEl.textContent = `+${margin.toLocaleString()} kg`;
+            } else {
+                availPayloadEl.textContent = `${margin.toLocaleString()} kg`;
+                availPayloadEl.className = "font-mono text-lg font-bold text-rose-400";
+                availPaxEl.textContent = `Kurangi ±${Math.ceil(Math.abs(margin) / 100)} personel (@100kg)`;
+                marginEl.textContent = `${margin.toLocaleString()} kg`;
+            }
+
+            // Update Progress Bar & Status Card
+            const loadBar = document.getElementById('load-bar');
+            const statusCard = document.getElementById('status-card');
+            const statusTitle = document.getElementById('status-title');
+            const statusDesc = document.getElementById('status-desc');
+            const mobDot = document.getElementById('mob-status-dot');
+            const mobMarginBadge = document.getElementById('mob-margin-badge');
+            const clampedPct = Math.min(100, Math.max(0, (tow / perf.finalMaxWeight) * 100));
+            loadBar.style.width = `${clampedPct}%`;
+
+            let statusText = "AMAN / GO (RFM OK)";
+            if (margin < 0 || totalUsefulLoad > 4000 || windLimitExceeded) {
+                statusText = "OVERLIMIT / NO-GO";
+                statusCard.className = "rounded-2xl p-4 sm:p-5 border transition-all duration-300 bg-rose-950/50 border-rose-500/60 shadow-xl";
+                statusTitle.className = "text-xl sm:text-2xl font-bold text-rose-400 mt-0.5 flex items-center gap-2";
+                statusTitle.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${statusText}`;
+                
+                let reasons = [];
+                if (margin < 0) reasons.push(`TOW melebihi batas grafik RFM sebesar ${Math.abs(margin).toLocaleString()} kg`);
+                if (totalUsefulLoad > 4000) reasons.push(`Useful load (${totalUsefulLoad} kg) melebihi batas struktural 4,000 kg (Sec. 2.1)`);
+                if (windLimitExceeded) reasons.push(`Kecepatan angin (${windMs} m/s) melebihi batas Table 2.3 (max 10 m/s cross/tailwind)`);
+                statusDesc.textContent = `LARANGAN TERBANG: ${reasons.join('; ')}.`;
+
+                marginEl.className = "font-mono text-lg sm:text-xl font-bold text-rose-400";
+                loadBar.className = "h-full rounded-full transition-all duration-300 bg-rose-500";
+                mobDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0";
+                mobMarginBadge.className = "px-2 py-1 rounded-lg text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+                mobMarginBadge.textContent = `${margin.toLocaleString()} kg`;
+            } else if (margin < 350 || tow > 11100) {
+                statusText = tow > 11100 ? "HEAVY / ABOVE NORMAL TOW" : "MARGINAL / CAUTION";
+                statusCard.className = "rounded-2xl p-4 sm:p-5 border transition-all duration-300 bg-amber-950/40 border-amber-500/50 shadow-xl";
+                statusTitle.className = "text-lg sm:text-xl font-bold text-amber-400 mt-0.5 flex items-center gap-2";
+                statusTitle.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${statusText}`;
+                statusDesc.textContent = `Beroperasi di atas Normal TOW (11,100 kg) dengan margin daya ${margin.toLocaleString()} kg. Terapkan batasan Table 2.1 (Vmax ${vmax} km/h), Table 2.2 (Max Hover 5 m), dan Table 2.4 (Max Bank 20°). Wajib Check Hovering (Sec 1.6(4)).`;
+                marginEl.className = "font-mono text-lg sm:text-xl font-bold text-amber-400";
+                loadBar.className = "h-full rounded-full transition-all duration-300 bg-amber-500";
+                mobDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0";
+                mobMarginBadge.className = "px-2 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+                mobMarginBadge.textContent = `+${margin.toLocaleString()} kg`;
+            } else {
+                statusCard.className = "rounded-2xl p-4 sm:p-5 border transition-all duration-300 bg-emerald-950/40 border-emerald-500/40 shadow-xl";
+                statusTitle.className = "text-xl sm:text-2xl font-bold text-emerald-400 mt-0.5 flex items-center gap-2";
+                statusTitle.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${statusText}`;
+                statusDesc.textContent = `Takeoff Weight (${tow.toLocaleString()} kg) berada dalam kategori Normal TOW (≤ 11,100 kg) dengan margin performa RFM +${margin.toLocaleString()} kg. Laksanakan check hovering sebelum lepas landas (Sec. 1.6(4)).`;
+                marginEl.className = "font-mono text-lg sm:text-xl font-bold text-emerald-300";
+                loadBar.className = "h-full rounded-full transition-all duration-300 bg-emerald-500";
+                mobDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
+                mobMarginBadge.className = "px-2 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+                mobMarginBadge.textContent = `+${margin.toLocaleString()} kg`;
+            }
+
+            // Update Komposisi Bar
+            if (tow > 0) {
+                document.getElementById('bar-bew').style.width = `${(bew / tow) * 100}%`;
+                document.getElementById('bar-crew').style.width = `${(crew / tow) * 100}%`;
+                document.getElementById('bar-fuel').style.width = `${(takeoffFuel / tow) * 100}%`;
+                document.getElementById('bar-payload').style.width = `${(totalUsefulLoad / tow) * 100}%`;
+            }
+
+            // Simpan Ringkasan Teks untuk Copy
+            currentSummaryText = 
+`=== Ми-17В-5 FLIGHT LOAD & PERFORMANCE (RFM) ===
+Status: ${statusText} (Margin: ${margin >= 0 ? '+' : ''}${margin} kg)
+--------------------------------------------------
+[AMBIENT & PROFILE - SEC. 1.6]
+- Field Alt    : ${altM} m (${altFt} ft)
+- OAT          : ${tempC >= 0 ? '+' : ''}${tempC}°C (ISA ${isaSign}${perf.isaDev}°C)
+- Wind         : ${windMs} m/s (${windKts} kts) [${windDir}] (${windSign}${perf.windDelta} kg)
+- TO/LDG Mode  : ${hoverMode}
+- Penalties    : DPD=${dpdOn ? 'ON(-200)' : 'OFF'} | EVU=${effluxOn ? 'ON(-300)' : 'OFF'} | Anti-Ice=${antiIceOn ? 'ON(-800)' : 'OFF'}
+
+[WEIGHT & FUEL - TABLE 1.1 & 1.2]
+- Empty Weight : ${bew} kg
+- Crew & Ops   : ${crew} kg
+- Fuel Loaded  : ${fuelLoadedKg} kg (${fuelLiters} L) | Ground Run: -35 kg
+- Troops/Pax   : ${paxCount} org (${paxWeight} kg @ 100 kgf)
+- Cargo/Sling  : ${cargoKg} kg (Useful Load: ${totalUsefulLoad}/4000 kg)
+--------------------------------------------------
+- Takeoff Wt   : ${tow} kg (Normal: 11,100 kg / Max: 13,000 kg)
+- Max Allowable: ${perf.finalMaxWeight} kg (${loadPct}%)
+- Limits       : Vmax=${vmax} km/h | Hover=${tow <= 11100 ? '10m' : '5m'}
+==================================================`;
+
+            // Perbarui grafik performa dan kalkulasi Multi-Leg Route
+            drawPerformanceChart(altM, tempC, windMs, windDir, hoverMode, dpdOn, effluxOn, antiIceOn, tow);
+            calculateRoute();
+        }
+
+        // =========================================================================
+        // 4. MULTI-LEG EN-ROUTE CALCULATOR (DINAMIS: TAMBAH / KURANGI LEG)
+        // =========================================================================
+        // Default: distNm (NM), speedKmh (km/h), flightMins (Menit) tersinkronisasi (1 NM = 1.852 km)
+        let routeLegs = [
+            { id: 'AB', from: 'Titik A', to: 'Titik B', destAlt: 1000, distNm: 60, speedKmh: 215, flightMins: 31, unloadKg: 400, loadKg: 200, refuelKg: 0, mode: 'IGE' },
+            { id: 'BC', from: 'Titik B', to: 'Titik C', destAlt: 1800, distNm: 52, speedKmh: 215, flightMins: 27, unloadKg: 500, loadKg: 350, refuelKg: 0, mode: 'IGE' },
+            { id: 'CD', from: 'Titik C', to: 'Titik D', destAlt: 1200, distNm: 65, speedKmh: 215, flightMins: 34, unloadKg: 450, loadKg: 150, refuelKg: 0, mode: 'IGE' },
+            { id: 'DA', from: 'Titik D', to: 'Titik A', destAlt: 500,  distNm: 57, speedKmh: 215, flightMins: 29, unloadKg: 450, loadKg: 0,   refuelKg: 0, mode: 'IGE' }
+        ];
+
+        function getNextPointLetter(index) {
+            // Index 0 -> B, 1 -> C, 2 -> D, dst.
+            const code = 66 + index;
+            return code <= 90 ? `Titik ${String.fromCharCode(code)}` : `Titik ${index + 2}`;
+        }
+
+        function updateRouteHeaderDisplay() {
+            const originName = document.getElementById('origin-name')?.value || 'Titik A';
+            const points = [originName, ...routeLegs.map(l => l.to)];
+            const titleEl = document.getElementById('route-section-title');
+            if (titleEl) {
+                titleEl.innerHTML = `<i class="fa-solid fa-diagram-project text-emerald-400"></i> 4. En-Route Multi-Leg Planner (${points.join(' &rarr; ')})`;
+            }
+            const removeBtn = document.getElementById('btn-remove-last-leg');
+            if (removeBtn) {
+                removeBtn.disabled = routeLegs.length <= 1;
+                removeBtn.classList.toggle('opacity-40', routeLegs.length <= 1);
+                removeBtn.classList.toggle('cursor-not-allowed', routeLegs.length <= 1);
+            }
+        }
+
+        function addRouteLeg(isRtb = false) {
+            if (routeLegs.length >= 12) {
+                showToast('Maksimal 12 leg rute tercapai.');
+                return;
+            }
+            const originName = document.getElementById('origin-name')?.value || 'Titik A';
+            const baseAlt = parseFloat(document.getElementById('altitude')?.value) || 500;
+            const defaultKmh = 215;
+            const prevLeg = routeLegs[routeLegs.length - 1];
+            const fromName = prevLeg ? prevLeg.to : originName;
+            const toName = isRtb ? originName : getNextPointLetter(routeLegs.length);
+            const destAlt = isRtb ? baseAlt : (prevLeg ? prevLeg.destAlt : 1000);
+            const defaultNm = 55;
+            const defaultMins = Math.max(1, Math.round(((defaultNm * 1.852) / defaultKmh) * 60));
+
+            routeLegs.push({
+                id: `LEG_${Date.now()}`,
+                from: fromName,
+                to: toName,
+                destAlt: destAlt,
+                distNm: defaultNm,
+                speedKmh: defaultKmh,
+                flightMins: defaultMins,
+                unloadKg: 0,
+                loadKg: 0,
+                refuelKg: 0,
+                mode: 'IGE'
+            });
+
+            renderRouteLegs();
+            calculateRoute();
+            showToast(isRtb ? `Leg kembali ke ${originName} ditambahkan.` : `Leg ${routeLegs.length} (${fromName} -> ${toName}) ditambahkan.`);
+        }
+
+        function removeRouteLeg(idx) {
+            if (routeLegs.length <= 1) {
+                showToast('Minimal harus ada 1 leg penerbangan.');
+                return;
+            }
+            const removed = routeLegs.splice(idx, 1)[0];
+            // Sambungkan kembali rantai titik asal-tujuan setelah penghapusan
+            const originName = document.getElementById('origin-name')?.value || 'Titik A';
+            for (let i = 0; i < routeLegs.length; i++) {
+                routeLegs[i].from = (i === 0) ? originName : routeLegs[i - 1].to;
+            }
+            renderRouteLegs();
+            calculateRoute();
+            showToast(`Leg (${removed.from} -> ${removed.to}) dihapus.`);
+        }
+
+        function removeLastLeg() {
+            removeRouteLeg(routeLegs.length - 1);
+        }
+
+        function renderRouteLegs() {
+            const container = document.getElementById('route-legs-container');
+            if (!container) return;
+
+            container.innerHTML = routeLegs.map((leg, idx) => `
+                <div id="leg-card-${idx}" class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3 transition-all">
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-mono text-[11px] font-bold shrink-0">LEG ${idx + 1}</span>
+                            <span id="leg-title-${idx}" class="text-xs sm:text-sm font-bold text-white truncate">${leg.from} &rarr; ${leg.to}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span id="leg-badge-${idx}" class="px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">GO</span>
+                            ${routeLegs.length > 1 ? `
+                            <button type="button" onclick="removeRouteLeg(${idx})" class="w-6 h-6 rounded-md bg-slate-900 hover:bg-rose-950 text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-500/40 flex items-center justify-center transition" title="Hapus Leg Ini">
+                                <i class="fa-solid fa-trash-can text-[10px]"></i>
+                            </button>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Nama Titik & Ketinggian Tujuan -->
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-0.5">Nama ${idx === routeLegs.length - 1 ? 'Tujuan Akhir' : 'Titik Tujuan'}</label>
+                            <input type="text" value="${leg.to}" oninput="updateLegField(${idx}, 'to', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-0.5">Ketinggian Tujuan [m]</label>
+                            <input type="number" inputmode="numeric" value="${leg.destAlt}" min="0" max="4500" step="50" oninput="updateLegField(${idx}, 'destAlt', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-500">
+                        </div>
+                    </div>
+
+                    <!-- Navigasi Segmen: Jarak (NM), Kecepatan (km/h), Durasi Terbang (menit) -->
+                    <div class="grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                            <label class="block text-[10px] text-sky-300/90 mb-0.5">Jarak [NM]</label>
+                            <input type="number" inputmode="decimal" id="leg-dist-${idx}" value="${leg.distNm}" min="1" max="500" step="1" oninput="updateLegField(${idx}, 'distNm', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-emerald-300/90 mb-0.5">Kecepatan [km/h]</label>
+                            <input type="number" inputmode="numeric" id="leg-spd-${idx}" value="${leg.speedKmh}" min="100" max="250" step="1" oninput="updateLegField(${idx}, 'speedKmh', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-amber-300/90 mb-0.5">Durasi [menit]</label>
+                            <input type="number" inputmode="numeric" id="leg-mins-${idx}" value="${leg.flightMins}" min="1" max="300" step="1" oninput="updateLegField(${idx}, 'flightMins', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <!-- Muatan Turun, Muatan Naik, Refuel & Profil -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div>
+                            <label class="block text-[10px] text-rose-300/90 mb-0.5">Muatan Turun [kg]</label>
+                            <input type="number" inputmode="numeric" value="${leg.unloadKg}" min="0" max="4000" step="10" oninput="updateLegField(${idx}, 'unloadKg', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-rose-300 focus:outline-none focus:border-rose-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-emerald-300/90 mb-0.5">Muatan Naik [kg]</label>
+                            <input type="number" inputmode="numeric" value="${leg.loadKg}" min="0" max="4000" step="10" oninput="updateLegField(${idx}, 'loadKg', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-amber-300/90 mb-0.5">Refuel di LZ [kg]</label>
+                            <input type="number" inputmode="numeric" value="${leg.refuelKg}" min="0" max="4952" step="10" oninput="updateLegField(${idx}, 'refuelKg', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-0.5">Profil LZ</label>
+                            <select onchange="updateLegField(${idx}, 'mode', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-sky-500">
+                                <option value="IGE" ${leg.mode === 'IGE' ? 'selected' : ''}>Vert IGE</option>
+                                <option value="OGE" ${leg.mode === 'OGE' ? 'selected' : ''}>Vert OGE</option>
+                                <option value="RUN" ${leg.mode === 'RUN' ? 'selected' : ''}>Running</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Output Telemetry Segmen -->
+                    <div class="bg-slate-900/90 rounded-lg p-2.5 border border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                        <div>
+                            <span id="leg-burn-label-${idx}" class="text-[10px] text-slate-400 block">Fuel Burn (${leg.from.slice(-1)}-${leg.to.slice(-1)})</span>
+                            <span id="leg-burn-${idx}" class="font-bold text-amber-400">-280 kg</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">Actual / Max LDW</span>
+                            <span id="leg-ldw-${idx}" class="font-bold text-white">10,751 / 13,000</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">Sisa Load (Payload)</span>
+                            <span id="leg-rem-load-${idx}" class="font-bold text-sky-400">900 kg</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">Sisa Fuel Depart</span>
+                            <span id="leg-rem-fuel-${idx}" class="font-bold text-amber-300">1,797 kg</span>
+                        </div>
+                        <div class="col-span-2">
+                            <span class="text-[10px] text-slate-400 block">Actual TOW / MTOW Tujuan (RFM)</span>
+                            <span id="leg-tow-mtow-${idx}" class="font-bold text-emerald-400">10,551 / 13,000 kg (+2,449)</span>
+                        </div>
+                    </div>
+                    <p id="leg-note-${idx}" class="text-[11px] text-slate-400 leading-snug"></p>
+                </div>
+            `).join('');
+        }
+
+        function updateLegField(idx, field, val) {
+            if (field === 'to' || field === 'mode') {
+                routeLegs[idx][field] = val;
+                if (field === 'to' && idx < routeLegs.length - 1) {
+                    routeLegs[idx + 1].from = val;
+                    const nextTitle = document.getElementById(`leg-title-${idx + 1}`);
+                    if (nextTitle) nextTitle.innerHTML = `${routeLegs[idx + 1].from} &rarr; ${routeLegs[idx + 1].to}`;
+                }
+                if (field === 'to') {
+                    const curTitle = document.getElementById(`leg-title-${idx}`);
+                    if (curTitle) curTitle.innerHTML = `${routeLegs[idx].from} &rarr; ${routeLegs[idx].to}`;
+                    updateRouteHeaderDisplay();
+                }
+            } else {
+                const numVal = parseFloat(val) || 0;
+                routeLegs[idx][field] = numVal;
+
+                // Sinkronisasi otomatis antara Jarak (NM), Kecepatan (km/h), dan Durasi (menit)
+                if (field === 'distNm' || field === 'speedKmh') {
+                    const spdKmh = Math.max(1, routeLegs[idx].speedKmh || 215);
+                    const distKm = routeLegs[idx].distNm * 1.852;
+                    const mins = Math.max(1, Math.round((distKm / spdKmh) * 60));
+                    routeLegs[idx].flightMins = mins;
+                    const minsInput = document.getElementById(`leg-mins-${idx}`);
+                    if (minsInput) minsInput.value = mins;
+                } else if (field === 'flightMins') {
+                    const spdKmh = Math.max(1, routeLegs[idx].speedKmh || 215);
+                    const distKm = (numVal / 60) * spdKmh;
+                    const nm = Math.round((distKm / 1.852) * 10) / 10;
+                    routeLegs[idx].distNm = nm;
+                    const distInput = document.getElementById(`leg-dist-${idx}`);
+                    if (distInput) distInput.value = nm;
+                }
+            }
+            calculateRoute();
+        }
+
+        function resetRouteLegs() {
+            const baseAlt = parseFloat(document.getElementById('altitude').value) || 500;
+            const originName = document.getElementById('origin-name').value || 'Titik A';
+            routeLegs = [
+                { id: 'AB', from: originName, to: 'Titik B', destAlt: 1000, distNm: 60, speedKmh: 215, flightMins: 31, unloadKg: 400, loadKg: 200, refuelKg: 0, mode: 'IGE' },
+                { id: 'BC', from: 'Titik B', to: 'Titik C', destAlt: 1800, distNm: 52, speedKmh: 215, flightMins: 27, unloadKg: 500, loadKg: 350, refuelKg: 0, mode: 'IGE' },
+                { id: 'CD', from: 'Titik C', to: 'Titik D', destAlt: 1200, distNm: 65, speedKmh: 215, flightMins: 34, unloadKg: 450, loadKg: 150, refuelKg: 0, mode: 'IGE' },
+                { id: 'DA', from: 'Titik D', to: originName, destAlt: baseAlt, distNm: 57, speedKmh: 215, flightMins: 29, unloadKg: 450, loadKg: 0, refuelKg: 0, mode: 'IGE' }
+            ];
+            renderRouteLegs();
+            calculateRoute();
+            showToast('Rute En-Route A -> B -> C -> D -> A di-reset.');
+        }
+
+        function calculateRoute() {
+            const baseAltM = parseFloat(document.getElementById('altitude').value) || 0;
+            const baseTempC = parseFloat(document.getElementById('temperature').value) || 15;
+            const windMs = parseFloat(document.getElementById('wind').value) || 0;
+            const dpdOn = document.getElementById('dpd-ejector').checked;
+            const effluxOn = document.getElementById('efflux-screen').checked;
+            const antiIceOn = document.getElementById('anti-icing').checked;
+
+            const bew = parseFloat(document.getElementById('bew').value) || 7468;
+            const crew = parseFloat(document.getElementById('crew-weight').value) || 0;
+            const fuelLoadedKg = parseFloat(document.getElementById('fuel-weight').value) || 0;
+            const paxWeight = (parseInt(document.getElementById('pax-count').value) || 0) * 100;
+            const cargoKg = parseFloat(document.getElementById('cargo-weight').value) || 0;
+
+            const originName = document.getElementById('origin-name').value || 'Titik A';
+            if (routeLegs.length > 0) {
+                routeLegs[0].from = originName;
+                const t0 = document.getElementById('leg-title-0');
+                if (t0) t0.innerHTML = `${routeLegs[0].from} &rarr; ${routeLegs[0].to}`;
+            }
+            updateRouteHeaderDisplay();
+
+            // Kondisi Awal di Titik A
+            const perfA = computeMaxAllowableWeight(baseAltM, baseTempC, windMs, windDir, hoverMode, dpdOn, effluxOn, antiIceOn);
+            let curAltM = baseAltM;
+            let curPayload = paxWeight + cargoKg;
+            let curFuel = Math.max(0, fuelLoadedKg - 35); // Takeoff fuel setelah -35 kg ground run
+            const initialTowA = bew + crew + curPayload + curFuel;
+
+            document.getElementById('route-a-alt').textContent = `${baseAltM.toLocaleString()} m`;
+            document.getElementById('route-a-mtow').textContent = `${perfA.finalMaxWeight.toLocaleString()} kg`;
+            document.getElementById('route-a-act-tow').textContent = `${initialTowA.toLocaleString()} kg`;
+            document.getElementById('route-a-load-fuel').textContent = `Load ${curPayload.toLocaleString()} | Fuel ${curFuel.toLocaleString()} kg`;
+
+            let totalDistNm = 0;
+            let totalMins = 0;
+            let totalBurn = 0;
+            let allLegsSafe = initialTowA <= perfA.finalMaxWeight && curPayload <= 4000;
+            const routePathStr = [originName, ...routeLegs.map(l => l.to)].join(' -> ');
+            let routeReportLines = [`\n[MULTI-LEG EN-ROUTE PLANNER: ${routePathStr}]`, `- ${originName} (${baseAltM}m): TOW ${initialTowA} / MTOW ${perfA.finalMaxWeight} kg | Load ${curPayload} kg | Fuel ${curFuel} kg`];
+
+            routeLegs.forEach((leg, idx) => {
+                const startTow = bew + crew + curPayload + curFuel;
+                const destAltM = leg.destAlt;
+                const distNm = leg.distNm;
+                const speedKmh = leg.speedKmh || 215;
+                const flightMins = leg.flightMins;
+                const flightHrs = flightMins / 60;
+                const legDistKm = Math.round(distNm * 1.852);
+
+                // Estimasi OAT di titik tujuan (-6.5°C per 1000 m)
+                const destTempC = Math.round(baseTempC - (6.5 * ((destAltM - baseAltM) / 1000)));
+
+                // Fuel Burn segmen (Climb +35 kg/1000m + Cruise Table 1.6 berdasarkan kecepatan segmen dalam km/h)
+                const hourlyBurn = (startTow > 11100 ? 545 : 510) * (1 + ((speedKmh - 215) * 0.004));
+                const climbBurn = destAltM > curAltM ? Math.round(((destAltM - curAltM) / 1000) * 35) : 0;
+                const legBurnKg = climbBurn + Math.round(flightHrs * hourlyBurn);
+
+                totalDistNm += distNm;
+                totalMins += flightMins;
+                totalBurn += legBurnKg;
+
+                // Tiba di titik tujuan (Landing)
+                const fuelAtArrival = Math.max(0, curFuel - legBurnKg);
+                const actualLdw = bew + crew + curPayload + fuelAtArrival;
+                const destPerf = computeMaxAllowableWeight(destAltM, destTempC, 0, 'HEAD', leg.mode, dpdOn, effluxOn, antiIceOn);
+                const maxLdw = destPerf.finalMaxWeight;
+                const ldwMargin = maxLdw - actualLdw;
+
+                // Bongkar / Muat & Refuel di titik tujuan
+                const actualUnloaded = Math.min(curPayload, leg.unloadKg);
+                const remainingLoad = Math.max(0, curPayload - actualUnloaded) + leg.loadKg;
+                const nextFuel = Math.min(4952, fuelAtArrival + leg.refuelKg);
+                const nextTow = bew + crew + remainingLoad + nextFuel;
+                const nextMtow = maxLdw; // Max allowable takeoff weight pada kondisi titik tersebut
+                const towMargin = nextMtow - nextTow;
+
+                // Validasi keamanan segmen
+                const minReserveKg = 20 + Math.round(fuelLoadedKg * 0.05);
+                const isFuelLow = fuelAtArrival < minReserveKg;
+                const isLdwOver = ldwMargin < 0;
+                const isTowOver = towMargin < 0;
+                const isPayloadOver = remainingLoad > 4000;
+                const legSafe = !isFuelLow && !isLdwOver && !isTowOver && !isPayloadOver;
+                if (!legSafe) allLegsSafe = false;
+
+                // Update UI Kartu Segmen
+                const cardEl = document.getElementById(`leg-card-${idx}`);
+                const badgeEl = document.getElementById(`leg-badge-${idx}`);
+                const burnLabelEl = document.getElementById(`leg-burn-label-${idx}`);
+                const burnEl = document.getElementById(`leg-burn-${idx}`);
+                const ldwEl = document.getElementById(`leg-ldw-${idx}`);
+                const remLoadEl = document.getElementById(`leg-rem-load-${idx}`);
+                const remFuelEl = document.getElementById(`leg-rem-fuel-${idx}`);
+                const towMtowEl = document.getElementById(`leg-tow-mtow-${idx}`);
+                const noteEl = document.getElementById(`leg-note-${idx}`);
+
+                if (burnLabelEl) burnLabelEl.textContent = `Fuel Burn (${distNm} NM @ ${speedKmh} km/h)`;
+                if (burnEl) burnEl.textContent = `-${legBurnKg.toLocaleString()} kg (${flightMins}m)`;
+                if (ldwEl) {
+                    ldwEl.textContent = `${actualLdw.toLocaleString()} / ${maxLdw.toLocaleString()} kg`;
+                    ldwEl.className = isLdwOver ? "font-bold text-rose-400" : "font-bold text-white";
+                }
+                if (remLoadEl) {
+                    remLoadEl.textContent = `${remainingLoad.toLocaleString()} kg`;
+                    remLoadEl.className = isPayloadOver ? "font-bold text-rose-400" : "font-bold text-sky-400";
+                }
+                if (remFuelEl) {
+                    remFuelEl.textContent = `${nextFuel.toLocaleString()} kg`;
+                    remFuelEl.className = isFuelLow ? "font-bold text-rose-400" : "font-bold text-amber-300";
+                }
+                if (towMtowEl) {
+                    const sign = towMargin >= 0 ? '+' : '';
+                    towMtowEl.textContent = `${nextTow.toLocaleString()} / ${nextMtow.toLocaleString()} kg (${sign}${towMargin})`;
+                    towMtowEl.className = isTowOver ? "font-bold text-rose-400" : "font-bold text-emerald-400";
+                }
+
+                if (legSafe) {
+                    if (cardEl) cardEl.className = "bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3 transition-all";
+                    if (badgeEl) {
+                        badgeEl.className = "px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shrink-0";
+                        badgeEl.textContent = `GO (+${towMargin} kg)`;
+                    }
+                    if (noteEl) {
+                        noteEl.className = "text-[11px] text-slate-400 leading-snug";
+                        noteEl.textContent = `${distNm} NM (${legDistKm} km) @ ${speedKmh} km/h (${flightMins} mnt) -> ${leg.to} (${destAltM}m): LDW margin +${ldwMargin} kg | Sisa Load ${remainingLoad} kg.`;
+                    }
+                } else {
+                    if (cardEl) cardEl.className = "bg-rose-950/20 border border-rose-500/60 rounded-xl p-3.5 sm:p-4 space-y-3 transition-all";
+                    if (badgeEl) {
+                        badgeEl.className = "px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-mono font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 shrink-0";
+                        badgeEl.textContent = "NO-GO / OVERLIMIT";
+                    }
+                    let issues = [];
+                    if (isLdwOver) issues.push(`LDW melebihi Max LDW (${Math.abs(ldwMargin)} kg)`);
+                    if (isTowOver) issues.push(`TOW lanjut melebihi MTOW (${Math.abs(towMargin)} kg)`);
+                    if (isPayloadOver) issues.push(`Sisa Load (${remainingLoad} kg) > 4,000 kg`);
+                    if (isFuelLow) issues.push(`Sisa fuel (${fuelAtArrival} kg) < cadangan ${minReserveKg} kg`);
+                    if (noteEl) {
+                        noteEl.className = "text-[11px] text-rose-300 font-medium leading-snug";
+                        noteEl.textContent = `PERINGATAN di ${leg.to}: ${issues.join(' | ')}.`;
+                    }
+                }
+
+                routeReportLines.push(`- Leg ${idx + 1} (${leg.from} -> ${leg.to} @ ${destAltM}m | ${distNm} NM, ${speedKmh} km/h, ${flightMins} mnt): Burn -${legBurnKg} kg | LDW ${actualLdw}/${maxLdw} kg | Turun -${actualUnloaded} kg, Naik +${leg.loadKg} kg | Sisa Load ${remainingLoad} kg | Next TOW ${nextTow}/${nextMtow} kg`);
+
+                // Geser state ke titik berikutnya
+                curAltM = destAltM;
+                curPayload = remainingLoad;
+                curFuel = nextFuel;
+            });
+
+            // Update Ringkasan Keseluruhan Rute
+            const overallBox = document.getElementById('route-overall-summary');
+            const overallIcon = document.getElementById('route-overall-icon');
+            const overallText = document.getElementById('route-overall-text');
+            const totalStats = document.getElementById('route-total-stats');
+            const totalDistKm = Math.round(totalDistNm * 1.852);
+            const totHrs = Math.floor(totalMins / 60);
+            const totRemMins = totalMins % 60;
+
+            if (totalStats) totalStats.textContent = `Total: ${Math.round(totalDistNm * 10) / 10} NM (${totalDistKm} km) | Waktu: ${totHrs}j ${totRemMins}m | Burn: ${totalBurn.toLocaleString()} kg | Sisa Fuel: ${curFuel.toLocaleString()} kg`;
+            if (allLegsSafe) {
+                if (overallBox) overallBox.className = "bg-emerald-950/30 rounded-xl p-3.5 border border-emerald-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs";
+                if (overallIcon) overallIcon.className = "fa-solid fa-circle-check text-emerald-400 text-base shrink-0";
+                if (overallText) overallText.textContent = `RUTE AMAN (GO): Seluruh ${routeLegs.length} leg (${routePathStr}) memenuhi batas Max LDW, MTOW RFM, dan cadangan bahan bakar.`;
+            } else {
+                if (overallBox) overallBox.className = "bg-rose-950/40 rounded-xl p-3.5 border border-rose-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs";
+                if (overallIcon) overallIcon.className = "fa-solid fa-triangle-exclamation text-rose-400 text-base shrink-0";
+                if (overallText) overallText.textContent = `PERINGATAN RUTE (NO-GO): Terdapat leg pada rute (${routePathStr}) yang melebihi batas Max LDW, MTOW, Payload, atau cadangan fuel minimum.`;
+            }
+
+            currentSummaryText += routeReportLines.join('\n');
+        }
+
+        // Gambar Grafik Kurva Performa pada Canvas (Sumbu X dalam Meter 0 - 4,500 m sesuai RFM Fig 1.1 & 1.3)
+        function drawPerformanceChart(currentAltM, tempC, windMs, dir, mode, dpdOn, effluxOn, antiIceOn, currentTow) {
+            const canvas = document.getElementById('perfCanvas');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            const padLeft = 44;
+            const padRight = 16;
+            const padTop = 14;
+            const padBottom = 24;
+            const plotW = w - padLeft - padRight;
+            const plotH = h - padTop - padBottom;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const minW = 8000;
+            const maxW = 13500;
+            const maxAltM = 4500;
+
+            const getX = (altM) => padLeft + (altM / maxAltM) * plotW;
+            const getY = (weight) => padTop + plotH - ((weight - minW) / (maxW - minW)) * plotH;
+
+            // Grid Horizontal (Berat)
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            ctx.font = '10px JetBrains Mono, monospace';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+
+            for (let wt = 9000; wt <= 13000; wt += 1000) {
+                const y = getY(wt);
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(w - padRight, y);
+                ctx.stroke();
+                ctx.fillText(`${wt / 1000}t`, padLeft - 6, y + 3);
+            }
+
+            // Grid Vertical (Altitude dalam Meter sesuai RFM)
+            ctx.textAlign = 'center';
+            for (let a = 0; a <= 4500; a += 1000) {
+                const x = getX(a);
+                ctx.beginPath();
+                ctx.moveTo(x, padTop);
+                ctx.lineTo(x, h - padBottom);
+                ctx.stroke();
+                ctx.fillText(`${a / 1000}km`, x, h - 8);
+            }
+
+            // Garis Normal Takeoff Weight 11,100 kg
+            const yNorm = getY(11100);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(padLeft, yNorm);
+            ctx.lineTo(w - padRight, yNorm);
+            ctx.stroke();
+
+            // Garis Batas Struktural MTOW 13,000 kg
+            const y13k = getY(13000);
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(padLeft, y13k);
+            ctx.lineTo(w - padRight, y13k);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Plot Kurva Max Allowable Weight dari 0 - 4,500 m
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let a = 0; a <= maxAltM; a += 100) {
+                const p = computeMaxAllowableWeight(a, tempC, windMs, dir, mode, dpdOn, effluxOn, antiIceOn);
+                const x = getX(a);
+                const y = getY(p.finalMaxWeight);
+                if (a === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Area di bawah kurva
+            ctx.lineTo(getX(maxAltM), padTop + plotH);
+            ctx.lineTo(getX(0), padTop + plotH);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+            ctx.fill();
+
+            // Plot Titik Operasi Saat Ini (Altitude m vs TOW)
+            const curX = getX(currentAltM);
+            const clampedTow = Math.min(maxW, Math.max(minW, currentTow));
+            const curY = getY(clampedTow);
+
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(curX, padTop);
+            ctx.lineTo(curX, padTop + plotH);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(curX, curY, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        // Fitur Reset Default sesuai Table 1.1 Cargo Version
+        function resetDefaults() {
+            document.getElementById('altitude').value = 500;
+            document.getElementById('temperature').value = 30;
+            document.getElementById('wind').value = 4;
+            document.getElementById('dpd-ejector').checked = false;
+            document.getElementById('efflux-screen').checked = false;
+            document.getElementById('anti-icing').checked = false;
+            document.getElementById('bew').value = 7468;
+            document.getElementById('crew-weight').value = 386;
+            document.getElementById('fuel-weight').value = 2112;
+            document.getElementById('pax-count').value = 10;
+            document.getElementById('cargo-weight').value = 100;
+            setWindDir('HEAD');
+            setHoverMode('IGE');
+            showToast('Parameter dikembalikan ke standar RFM (Normal TOW ~11,100 kg).');
+        }
+
+        // Fitur Salin Manifest (Kompatibel iFrame)
+        function copySummary() {
+            const tempArea = document.createElement('textarea');
+            tempArea.value = currentSummaryText;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Manifest muatan berhasil disalin ke clipboard!');
+            } catch (err) {
+                showToast('Gagal menyalin manifest.');
+            }
+            document.body.removeChild(tempArea);
+        }
+
+        // Notifikasi Toast
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Inisialisasi saat halaman dimuat dan saat ukuran layar berubah
+        window.addEventListener('load', () => {
+            renderRouteLegs();
+            calculatePerformance();
+        });
+        window.addEventListener('resize', calculatePerformance);
+    </script>
+</body>
+</html>
